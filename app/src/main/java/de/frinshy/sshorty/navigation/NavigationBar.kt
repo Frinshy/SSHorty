@@ -1,20 +1,24 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package de.frinshy.sshorty.navigation
 
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Album
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PlaylistAddCircle
+import androidx.compose.material.icons.filled.Dns
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
@@ -22,55 +26,37 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.metadata
 import androidx.navigation3.ui.NavDisplay
+import de.frinshy.sshorty.settings.SettingsScreen
 import kotlinx.serialization.Serializable
-
-@Composable
-fun SongsScreen(modifier: Modifier = Modifier) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("Songs Screen")
-    }
-}
-
-@Composable
-fun AlbumScreen(modifier: Modifier = Modifier) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("Album Screen")
-    }
-}
-
-@Composable
-fun PlaylistScreen(modifier: Modifier = Modifier) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("Playlist Screen")
-    }
-}
 
 @Serializable
 enum class Destination(
-    val route: String,
     val label: String,
     val icon: ImageVector,
-    val contentDescription: String
+    val contentDescription: String,
+    val screen: @Composable (Modifier) -> Unit,
 ) : NavKey {
-    SONGS("songs", "Songs", Icons.Default.MusicNote, "Songs"),
-    ALBUM("album", "Album", Icons.Default.Album, "Album"),
-    PLAYLISTS("playlist", "Playlist", Icons.Default.PlaylistAddCircle, "Playlist")
+    SNIPPETS(
+        label = "Snippets",
+        icon = Icons.Default.Terminal,
+        contentDescription = "Snippets",
+        screen = { modifier -> SettingsScreen(modifier = modifier) }),
+    SERVERS(
+        label = "Servers",
+        icon = Icons.Default.Dns,
+        contentDescription = "Servers",
+        screen = { modifier -> SettingsScreen(modifier = modifier) }),
+    SETTINGS(
+        label = "Settings",
+        icon = Icons.Default.Settings,
+        contentDescription = "Settings",
+        screen = { modifier -> SettingsScreen(modifier = modifier) });
 }
 
 @Preview()
-// [START android_compose_components_navigationbarexample]
 @Composable
 fun NavigationBarExample(modifier: Modifier = Modifier) {
-    val startDestination = Destination.SONGS
+    val startDestination = Destination.SNIPPETS
     val navigationState = rememberNavigationState(
         startRoute = startDestination,
         topLevelRoutes = Destination.entries.toSet()
@@ -82,11 +68,17 @@ fun NavigationBarExample(modifier: Modifier = Modifier) {
             metadata = metadata {
                 put(NavDisplay.TransitionKey) { fadeIn() togetherWith fadeOut() }
             }
-        ) { key ->
-            when (key) {
-                Destination.SONGS -> SongsScreen()
-                Destination.ALBUM -> AlbumScreen()
-                Destination.PLAYLISTS -> PlaylistScreen()
+        ) { dest ->
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                topBar = {
+                    TopAppBar(
+                        title = { Text(dest.label) }
+                    )
+                }
+            ) { innerPadding ->
+                // Pass the padding to the screen modifier
+                dest.screen(Modifier.padding(innerPadding))
             }
         }
     }
@@ -117,4 +109,3 @@ fun NavigationBarExample(modifier: Modifier = Modifier) {
         )
     }
 }
-// [END android_compose_components_navigationbarexample]
