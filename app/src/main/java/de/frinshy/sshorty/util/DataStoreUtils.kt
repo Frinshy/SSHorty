@@ -8,15 +8,26 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.json.Json
 import java.io.IOException
+
+/**
+ * Default Json configuration used for DataStore.
+ */
+val DefaultJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
 
 /**
  * A wrapper around DataStore to provide easy access and scalability.
  */
 class JsonDataStore<T>(
     private val dataStore: DataStore<T>,
-    private val scope: CoroutineScope,
-    private val defaultValue: T
+    val scope: CoroutineScope,
+    private val defaultValue: T,
+    val serializer: KSerializer<T>,
+    val json: Json = DefaultJson
 ) {
     /**
      * The current state of the data as a StateFlow.
@@ -69,7 +80,8 @@ fun <T> createJsonDataStore(
     return JsonDataStore(
         dataStore = DataStoreFactory.getOrCreate(context, fileName, serializer, defaultValue),
         scope = scope,
-        defaultValue = defaultValue
+        defaultValue = defaultValue,
+        serializer = serializer
     )
 }
 

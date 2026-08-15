@@ -6,10 +6,12 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import de.frinshy.sshorty.data.AppData
 import de.frinshy.sshorty.data.AppRepository
+import de.frinshy.sshorty.data.DataRepository
+import de.frinshy.sshorty.data.SettingsRepository
+import de.frinshy.sshorty.data.models.AppData
+import de.frinshy.sshorty.data.models.Data
 import de.frinshy.sshorty.data.models.Settings
-import de.frinshy.sshorty.settings.SettingsRepository
 import de.frinshy.sshorty.util.createJsonDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,9 +58,26 @@ object DataModule {
         return AppRepository(
             dataStore = createJsonDataStore(
                 context = context,
-                fileName = "data.json",
+                fileName = "appdata.json",
                 serializer = AppData.serializer(),
                 defaultValue = AppData(),
+                scope = scope
+            )
+        )
+    }
+
+    @Provides
+    @Singleton
+    fun provideDataRepository(
+        @ApplicationContext context: Context,
+        @ApplicationScope scope: CoroutineScope
+    ): DataRepository {
+        return DataRepository(
+            dataStore = createJsonDataStore(
+                context = context,
+                fileName = "data.json",
+                serializer = Data.serializer(),
+                defaultValue = Data(servers = emptyList()),
                 scope = scope
             )
         )

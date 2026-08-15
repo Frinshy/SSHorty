@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3Api::class)
 
-package de.frinshy.sshorty.navigation
+package de.frinshy.sshorty.components.navigation
 
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,7 +26,8 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.metadata
 import androidx.navigation3.ui.NavDisplay
-import de.frinshy.sshorty.settings.SettingsScreen
+import de.frinshy.sshorty.components.servers.ServersScreen
+import de.frinshy.sshorty.components.settings.SettingsScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -45,7 +46,7 @@ enum class Destination(
         label = "Servers",
         icon = Icons.Default.Dns,
         contentDescription = "Servers",
-        screen = { modifier -> SettingsScreen(modifier = modifier) }),
+        screen = { modifier -> ServersScreen(modifier = modifier) }),
     SETTINGS(
         label = "Settings",
         icon = Icons.Default.Settings,

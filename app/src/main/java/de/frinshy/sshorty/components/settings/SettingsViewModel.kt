@@ -1,11 +1,10 @@
-package de.frinshy.sshorty.settings
+package de.frinshy.sshorty.components.settings
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.frinshy.sshorty.data.SettingsRepository
 import de.frinshy.sshorty.data.models.Settings
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
@@ -13,17 +12,13 @@ class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository
 ) : ViewModel() {
 
-    val settings: StateFlow<Settings> = repository.settings
+    val settings: StateFlow<Settings> = repository.data
 
     fun setDarkMode(enabled: Boolean?) {
-        viewModelScope.launch {
-            repository.setDarkMode(enabled)
-        }
+        repository.updateAsync { darkMode = enabled }
     }
 
     fun setDynamicColors(enabled: Boolean) {
-        viewModelScope.launch {
-            repository.setDynamicColors(enabled)
-        }
+        repository.updateAsync { dynamicColors = enabled }
     }
 }

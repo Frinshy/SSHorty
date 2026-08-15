@@ -1,4 +1,4 @@
-package de.frinshy.sshorty.navigation
+package de.frinshy.sshorty.components.navigation
 
 import androidx.navigation3.runtime.NavKey
 

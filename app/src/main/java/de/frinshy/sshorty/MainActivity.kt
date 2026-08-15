@@ -12,8 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
-import de.frinshy.sshorty.navigation.NavigationBarExample
-import de.frinshy.sshorty.settings.SettingsRepository
+import de.frinshy.sshorty.components.navigation.NavigationBarExample
+import de.frinshy.sshorty.data.SettingsRepository
 import de.frinshy.sshorty.ui.theme.SSHortyTheme
 import javax.inject.Inject
 
@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             // 2. Observe settings at the very top of the hierarchy
             // Use collectAsStateWithLifecycle for efficient, lifecycle-aware updates
-            val settings by settingsRepository.settings.collectAsStateWithLifecycle()
+            val settings by settingsRepository.data.collectAsStateWithLifecycle()
             
             // 3. Apply settings immediately to the theme
             SSHortyTheme(

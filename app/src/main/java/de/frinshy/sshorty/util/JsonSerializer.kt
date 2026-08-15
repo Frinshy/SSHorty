@@ -16,10 +16,7 @@ import java.io.OutputStream
 class JsonSerializer<T>(
     private val serializer: KSerializer<T>,
     override val defaultValue: T,
-    private val json: Json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    private val json: Json = DefaultJson
 ) : Serializer<T> {
 
     override suspend fun readFrom(input: InputStream): T {
