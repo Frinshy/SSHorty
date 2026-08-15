@@ -28,6 +28,7 @@ import androidx.navigation3.runtime.metadata
 import androidx.navigation3.ui.NavDisplay
 import de.frinshy.sshorty.components.servers.ServersScreen
 import de.frinshy.sshorty.components.settings.SettingsScreen
+import de.frinshy.sshorty.components.snippets.SnippetsScreen
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -41,7 +42,7 @@ enum class Destination(
         label = "Snippets",
         icon = Icons.Default.Terminal,
         contentDescription = "Snippets",
-        screen = { modifier -> SettingsScreen(modifier = modifier) }),
+        screen = { modifier -> SnippetsScreen(modifier = modifier) }),
     SERVERS(
         label = "Servers",
         icon = Icons.Default.Dns,

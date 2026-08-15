@@ -77,7 +77,7 @@ object DataModule {
                 context = context,
                 fileName = "data.json",
                 serializer = Data.serializer(),
-                defaultValue = Data(servers = emptyList()),
+                defaultValue = Data(servers = emptyList(), snippets = emptyList()),
                 scope = scope
             )
         )
