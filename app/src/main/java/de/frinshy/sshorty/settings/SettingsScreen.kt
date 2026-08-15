@@ -3,6 +3,7 @@
 package de.frinshy.sshorty.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.frinshy.sshorty.BuildConfig
 
 /**
  * SettingsScreen uses Hilt's hiltViewModel() to get the SettingsViewModel.
@@ -39,10 +41,9 @@ fun SettingsScreen(
         item {
             SwitchSettingItem(
                 title = "Dark theme",
-                subtitle = when (settings.darkMode) {
+                subtitle = when (settings.darkMode ?: isSystemInDarkTheme()) {
                     true -> "On"
                     false -> "Off"
-                    null -> "Follow system"
                 },
                 checked = settings.darkMode == true,
                 onCheckedChange = { isChecked ->
@@ -70,7 +71,7 @@ fun SettingsScreen(
         item {
             ListItem(
                 headlineContent = { Text("About this app") },
-                supportingContent = { Text("Version 1.0.0") },
+                supportingContent = { Text("Version ${BuildConfig.VERSION_NAME}") },
                 modifier = Modifier.clickable(onClick = onAboutClick)
             )
         }

@@ -1,5 +1,6 @@
 package de.frinshy.sshorty.settings
 
+import de.frinshy.sshorty.data.models.Settings
 import de.frinshy.sshorty.util.JsonDataStore
 import kotlinx.coroutines.flow.StateFlow
 

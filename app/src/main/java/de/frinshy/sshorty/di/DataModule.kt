@@ -8,9 +8,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import de.frinshy.sshorty.data.AppData
 import de.frinshy.sshorty.data.AppRepository
-import de.frinshy.sshorty.settings.Settings
+import de.frinshy.sshorty.data.models.Settings
 import de.frinshy.sshorty.settings.SettingsRepository
-import de.frinshy.sshorty.util.JsonDataStore
 import de.frinshy.sshorty.util.createJsonDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

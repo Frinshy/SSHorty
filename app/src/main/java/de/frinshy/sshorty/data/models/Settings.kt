@@ -1,4 +1,4 @@
-package de.frinshy.sshorty.settings
+package de.frinshy.sshorty.data.models
 
 import kotlinx.serialization.Serializable
 
