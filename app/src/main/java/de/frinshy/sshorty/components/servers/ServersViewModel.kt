@@ -16,6 +16,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import javax.inject.Inject
 import kotlin.uuid.Uuid
 
@@ -32,10 +34,13 @@ class ServersViewModel @Inject constructor(
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
+    private val reachabilitySemaphore = Semaphore(3)
+
     init {
         viewModelScope.launch {
             data.map { it.servers }.distinctUntilChanged().collect { servers ->
-                servers.forEach { server ->
+                servers.forEachIndexed { index, server ->
+                    if (index > 0) delay(index * 100L)
                     refreshReachability(server)
                 }
             }
@@ -62,8 +67,10 @@ class ServersViewModel @Inject constructor(
     }
 
     private suspend fun refreshReachabilityInternal(server: Server) {
-        val reachable = isServerReachable(server.host, server.port)
-        _serverReachability.update { it + (server.id to reachable) }
+        reachabilitySemaphore.withPermit {
+            val reachable = isServerReachable(server.host, server.port)
+            _serverReachability.update { it + (server.id to reachable) }
+        }
     }
 
     fun refreshReachability(server: Server) {
