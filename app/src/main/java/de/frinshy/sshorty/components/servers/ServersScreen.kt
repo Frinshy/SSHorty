@@ -23,6 +23,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +50,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.frinshy.sshorty.data.models.Server
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServersScreen(
     modifier: Modifier = Modifier,
@@ -55,20 +58,27 @@ fun ServersScreen(
 ) {
     val data by viewModel.data.collectAsStateWithLifecycle()
     val reachability by viewModel.serverReachability.collectAsStateWithLifecycle()
+    val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     var showCreateDialog by remember { mutableStateOf(false) }
     var editingServer by remember { mutableStateOf<Server?>(null) }
 
     Box(modifier = modifier.fillMaxSize()) {
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { viewModel.refreshAll() },
             modifier = Modifier.fillMaxSize()
         ) {
-            items(data.servers) { server ->
-                ServerCard(
-                    server = server,
-                    reachable = reachability[server.id],
-                    onEdit = { editingServer = server },
-                    onDelete = { viewModel.deleteServer(server) }
-                )
+            LazyColumn(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(data.servers) { server ->
+                    ServerCard(
+                        server = server,
+                        reachable = reachability[server.id],
+                        onEdit = { editingServer = server },
+                        onDelete = { viewModel.deleteServer(server) }
+                    )
+                }
             }
         }
 

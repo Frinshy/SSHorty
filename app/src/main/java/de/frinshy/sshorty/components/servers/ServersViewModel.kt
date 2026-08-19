@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.uuid.Uuid
@@ -28,6 +29,9 @@ class ServersViewModel @Inject constructor(
     private val _serverReachability = MutableStateFlow<Map<Uuid, Boolean>>(emptyMap())
     val serverReachability: StateFlow<Map<Uuid, Boolean>> = _serverReachability.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     init {
         viewModelScope.launch {
             data.map { it.servers }.distinctUntilChanged().collect { servers ->
@@ -40,17 +44,31 @@ class ServersViewModel @Inject constructor(
         viewModelScope.launch {
             while (true) {
                 delay(30_000)
-                data.value.servers.forEach { server ->
-                    refreshReachability(server)
-                }
+                refreshAll()
             }
         }
     }
 
+    fun refreshAll() {
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            data.value.servers.map { server ->
+                launch {
+                    refreshReachabilityInternal(server)
+                }
+            }.joinAll()
+            _isRefreshing.value = false
+        }
+    }
+
+    private suspend fun refreshReachabilityInternal(server: Server) {
+        val reachable = isServerReachable(server.host, server.port)
+        _serverReachability.update { it + (server.id to reachable) }
+    }
+
     fun refreshReachability(server: Server) {
         viewModelScope.launch {
-            val reachable = isServerReachable(server.host, server.port)
-            _serverReachability.update { it + (server.id to reachable) }
+            refreshReachabilityInternal(server)
         }
     }
 
