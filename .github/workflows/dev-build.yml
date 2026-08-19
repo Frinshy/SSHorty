@@ -1,9 +1,11 @@
-name: Main Branch Pre-Release
+name: Release APK
 
 on:
   push:
     branches:
       - main
+    tags:
+      - 'v*'
 
 jobs:
   build:
@@ -31,11 +33,30 @@ jobs:
         id: date
         run: echo "date=$(date +'%Y%m%d')" >> $GITHUB_OUTPUT
 
-      - name: Get base version name
-        id: version
+      - name: Determine Version and Release Type
+        id: prep
         run: |
-          VERSION=$(grep 'versionName =' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+          # Default to dev build settings
+          PRERELEASE=true
+          
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then
+            # Tag release (e.g. v0.0.3)
+            VERSION=${GITHUB_REF#refs/tags/v}
+            PRERELEASE=false
+            TAG_NAME=$GITHUB_REF_NAME
+            RELEASE_NAME="Release v$VERSION"
+          else
+            # Main branch push (Dev build)
+            BASE_VERSION=$(grep 'versionName =' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+            VERSION="$BASE_VERSION-dev-${{ steps.date.outputs.date }}"
+            TAG_NAME="v$VERSION"
+            RELEASE_NAME="Dev Build v$VERSION"
+          fi
+          
           echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "prerelease=$PRERELEASE" >> $GITHUB_OUTPUT
+          echo "tag_name=$TAG_NAME" >> $GITHUB_OUTPUT
+          echo "release_name=$RELEASE_NAME" >> $GITHUB_OUTPUT
 
       - name: Get commit message
         id: commit_msg
@@ -47,18 +68,18 @@ jobs:
 
       - name: Build Debug APK
         run: |
-          ./gradlew assembleDebug -PversionName=${{ steps.version.outputs.version }}-dev-${{ steps.date.outputs.date }}
+          ./gradlew assembleDebug -PversionName=${{ steps.prep.outputs.version }}
 
       - name: Create Release
         id: create_release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ steps.version.outputs.version }}-dev-${{ steps.date.outputs.date }}
-          name: Release v${{ steps.version.outputs.version }}-dev-${{ steps.date.outputs.date }}
+          tag_name: ${{ steps.prep.outputs.tag_name }}
+          name: ${{ steps.prep.outputs.release_name }}
           body: |
             ## Changes in this build
             ${{ steps.commit_msg.outputs.message }}
-          prerelease: true
+          prerelease: ${{ steps.prep.outputs.prerelease }}
           files: app/build/outputs/apk/debug/app-debug.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -66,5 +87,5 @@ jobs:
       - name: Upload APK as Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SSHorty-${{ steps.version.outputs.version }}-dev-${{ steps.date.outputs.date }}
+          name: SSHorty-${{ steps.prep.outputs.version }}
           path: app/build/outputs/apk/debug/app-debug.apk

@@ -1,3 +1,6 @@
+import java.text.SimpleDateFormat
+import java.util.Date
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +8,8 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
 }
+
+val timestamp = SimpleDateFormat("yyMMddHH").format(Date()).toInt()
 
 android {
     namespace = "de.frinshy.sshorty"
@@ -14,7 +19,7 @@ android {
         applicationId = "de.frinshy.sshorty"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
+        versionCode = timestamp
         versionName = project.findProperty("versionName")?.toString() ?: "0.0.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
