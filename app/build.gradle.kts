@@ -1,4 +1,3 @@
-import java.text.SimpleDateFormat
 import java.util.Date
 
 plugins {
@@ -9,11 +8,23 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val timestamp = SimpleDateFormat("yyMMddHH").format(Date()).toInt()
+val timestamp = (Date().time / 60000).toInt()
 
 android {
     namespace = "de.frinshy.sshorty"
     compileSdk = 37
+
+    signingConfigs {
+        create("debugCi") {
+            val keystoreFile = rootProject.file("debug.keystore")
+            if (keystoreFile.exists()) {
+                storeFile = keystoreFile
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
 
     defaultConfig {
         applicationId = "de.frinshy.sshorty"
@@ -26,6 +37,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (rootProject.file("debug.keystore").exists()) {
+                signingConfig = signingConfigs.getByName("debugCi")
+            }
+        }
         release {
             optimization {
                 enable = false

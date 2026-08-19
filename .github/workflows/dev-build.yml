@@ -67,6 +67,9 @@ jobs:
           echo "$MSG" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
 
+      - name: Decode Keystore
+        run: echo "${{ secrets.DEBUG_KEYSTORE }}" | base64 --decode > debug.keystore
+
       - name: Build Debug APK
         run: |
           ./gradlew assembleDebug -PversionName=${{ steps.prep.outputs.version }}
