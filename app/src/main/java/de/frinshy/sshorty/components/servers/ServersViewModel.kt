@@ -1,12 +1,22 @@
 package de.frinshy.sshorty.components.servers
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.frinshy.sshorty.data.DataRepository
 import de.frinshy.sshorty.data.models.Data
 import de.frinshy.sshorty.data.models.Server
+import de.frinshy.sshorty.util.isServerReachable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.uuid.Uuid
 
 @HiltViewModel
 class ServersViewModel @Inject constructor(
@@ -14,6 +24,35 @@ class ServersViewModel @Inject constructor(
 ) : ViewModel() {
 
     val data: StateFlow<Data> = repository.data
+
+    private val _serverReachability = MutableStateFlow<Map<Uuid, Boolean>>(emptyMap())
+    val serverReachability: StateFlow<Map<Uuid, Boolean>> = _serverReachability.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            data.map { it.servers }.distinctUntilChanged().collect { servers ->
+                servers.forEach { server ->
+                    refreshReachability(server)
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            while (true) {
+                delay(30_000)
+                data.value.servers.forEach { server ->
+                    refreshReachability(server)
+                }
+            }
+        }
+    }
+
+    fun refreshReachability(server: Server) {
+        viewModelScope.launch {
+            val reachable = isServerReachable(server.host, server.port)
+            _serverReachability.update { it + (server.id to reachable) }
+        }
+    }
 
     fun addServer(server: Server) {
         repository.updateAsync {
@@ -24,6 +63,12 @@ class ServersViewModel @Inject constructor(
     fun updateServer(server: Server) {
         repository.updateAsync {
             servers = servers.map { if (it.id == server.id) server else it }
+        }
+    }
+
+    fun deleteServer(server: Server) {
+        repository.updateAsync {
+            servers = servers.filter { it.id != server.id }
         }
     }
 }

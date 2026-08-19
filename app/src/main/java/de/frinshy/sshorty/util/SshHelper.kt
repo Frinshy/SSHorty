@@ -5,6 +5,8 @@ import com.jcraft.jsch.JSch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.net.InetSocketAddress
+import java.net.Socket
 
 /**
  * Result of a remote command execution.
@@ -14,6 +16,25 @@ data class SshCommandResult(
     val stdout: String,
     val stderr: String
 )
+
+/**
+ * Checks if a server is reachable on the given [host] and [port].
+ * Performs a simple TCP connection attempt.
+ */
+suspend fun isServerReachable(
+    host: String,
+    port: Int = 22,
+    timeoutMs: Int = 2000
+): Boolean = withContext(Dispatchers.IO) {
+    try {
+        Socket().use { socket ->
+            socket.connect(InetSocketAddress(host, port), timeoutMs)
+            true
+        }
+    } catch (e: Exception) {
+        false
+    }
+}
 
 /**
  * Connects to [host]:[port] as [user], runs a single [command] over SSH,

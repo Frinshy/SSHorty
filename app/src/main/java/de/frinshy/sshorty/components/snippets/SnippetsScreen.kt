@@ -2,6 +2,7 @@ package de.frinshy.sshorty.components.snippets
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
@@ -64,7 +66,9 @@ fun SnippetsScreen(
                 SnippetCard(
                     snippet = snippet,
                     serverName = server?.name ?: "Unknown Server",
-                    onClick = { editingSnippet = snippet }
+                    onClick = { viewModel.executeSnippet(snippet) },
+                    onEdit = { editingSnippet = snippet },
+                    onDelete = { viewModel.deleteSnippet(snippet) }
                 )
             }
         }
@@ -220,7 +224,9 @@ fun SnippetDialog(
 private fun SnippetCard(
     snippet: Snippet,
     serverName: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
 ) {
     ElevatedCard(
         onClick = onClick,
@@ -262,12 +268,21 @@ private fun SnippetCard(
                 )
             },
             trailingContent = {
-                IconButton(onClick = onClick) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit snippet",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row {
+                    IconButton(onClick = onEdit) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit server",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete server",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         )
@@ -285,6 +300,8 @@ private fun SnippetCardPreview() {
             command = "sudo apt update && sudo apt upgrade -y"
         ),
         serverName = "Production Server",
-        onClick = {}
+        onClick = { },
+        onEdit = { },
+        onDelete = { },
     )
 }

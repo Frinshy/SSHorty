@@ -7,7 +7,7 @@ import kotlin.uuid.Uuid
 data class Server(
     val id: Uuid = Uuid.random(),
     var name: String,
-    var address: String,
+    var host: String,
     var port: Int = 22,
     var user: String,
     var password: String
