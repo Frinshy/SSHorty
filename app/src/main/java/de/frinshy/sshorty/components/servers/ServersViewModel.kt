@@ -7,6 +7,7 @@ import de.frinshy.sshorty.data.DataRepository
 import de.frinshy.sshorty.data.models.Data
 import de.frinshy.sshorty.data.models.Server
 import de.frinshy.sshorty.util.isServerReachable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,25 +46,30 @@ class ServersViewModel @Inject constructor(
                 }
             }
         }
+    }
 
+    /** User-initiated refresh (shows the pull-to-refresh indicator). */
+    fun refreshAll() {
         viewModelScope.launch {
-            while (true) {
-                delay(30_000)
-                refreshAll()
+            _isRefreshing.value = true
+            try {
+                checkAll()
+            } finally {
+                _isRefreshing.value = false
             }
         }
     }
 
-    fun refreshAll() {
-        viewModelScope.launch {
-            _isRefreshing.value = true
-            data.value.servers.map { server ->
-                launch {
-                    refreshReachabilityInternal(server)
-                }
-            }.joinAll()
-            _isRefreshing.value = false
-        }
+    /** Background refresh without the indicator; also drops state of deleted servers. */
+    fun refreshQuietly() {
+        viewModelScope.launch { checkAll() }
+    }
+
+    private suspend fun checkAll() = coroutineScope {
+        val servers = data.value.servers
+        val ids = servers.map { it.id }.toSet()
+        _serverReachability.update { map -> map.filterKeys { it in ids } }
+        servers.map { server -> launch { refreshReachabilityInternal(server) } }.joinAll()
     }
 
     private suspend fun refreshReachabilityInternal(server: Server) {

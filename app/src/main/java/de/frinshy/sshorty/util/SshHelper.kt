@@ -16,6 +16,8 @@ import org.connectbot.sshlib.SshClientConfig
 import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * A [HostKeyVerifier] that trusts all server host keys.
@@ -32,20 +34,38 @@ data class SshCommandResult(
 )
 
 /**
- * Checks if a server is reachable on the given [host] and [port].
- * Performs a simple TCP connection attempt.
+ * Checks if an SSH server is reachable on [host]:[port].
+ *
+ * Opens a TCP connection and reads the server's identification banner
+ * (`SSH-2.0-...`, sent immediately by SSH servers per RFC 4253). A port that is
+ * open but answers with something else (proxy, captive portal, other service)
+ * counts as offline. If the TCP connect succeeds but no banner arrives in time,
+ * the server is still treated as reachable. A failed attempt is retried
+ * [attempts] times so a single dropped packet doesn't flip the status.
  */
 suspend fun isServerReachable(
-    host: String, port: Int = 22, timeoutMs: Int = 5000
+    host: String, port: Int = 22, timeoutMs: Int = 3000, attempts: Int = 2
 ): Boolean = withContext(Dispatchers.IO) {
-    try {
-        Socket().use { socket ->
-            socket.connect(InetSocketAddress(host, port), timeoutMs)
-            true
-        }
-    } catch (e: Exception) {
-        false
+    repeat(attempts) { attempt ->
+        if (attempt > 0) delay(300.milliseconds)
+        if (probeSsh(host, port, timeoutMs)) return@withContext true
     }
+    false
+}
+
+private fun probeSsh(host: String, port: Int, timeoutMs: Int): Boolean = try {
+    Socket().use { socket ->
+        socket.soTimeout = timeoutMs
+        socket.connect(InetSocketAddress(host, port), timeoutMs)
+        try {
+            val banner = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1).readLine()
+            banner?.startsWith("SSH-") == true
+        } catch (e: SocketTimeoutException) {
+            true // TCP is open, server just hasn't sent a banner yet
+        }
+    }
+} catch (e: Exception) {
+    false
 }
 
 suspend fun executeSshCommand(
@@ -153,7 +173,7 @@ suspend fun executeSshCommand2(
                 if (System.currentTimeMillis() > deadline) {
                     throw RuntimeException("SSH command timed out after ${commandTimeoutMs}ms")
                 }
-                delay(50)
+                delay(50.milliseconds)
             }
 
             SshCommandResult(

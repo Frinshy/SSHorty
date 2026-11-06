@@ -18,7 +18,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,12 +43,16 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import de.frinshy.sshorty.R
 import de.frinshy.sshorty.components.EmptyState
 import de.frinshy.sshorty.data.models.Server
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServersScreen(
     modifier: Modifier = Modifier,
@@ -57,22 +61,34 @@ fun ServersScreen(
     val data by viewModel.data.collectAsStateWithLifecycle()
     val reachability by viewModel.serverReachability.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Poll only while the screen is visible, not in the background.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(30_000.milliseconds)
+                viewModel.refreshQuietly()
+            }
+        }
+    }
+
     var showCreateDialog by remember { mutableStateOf(false) }
     var editingServer by remember { mutableStateOf<Server?>(null) }
 
     Box(modifier = modifier.fillMaxSize()) {
-        PullToRefreshBox(
-            isRefreshing = isRefreshing,
-            onRefresh = { viewModel.refreshAll() },
-            modifier = Modifier.fillMaxSize()
-        ) {
-            if (data.servers.isEmpty()) {
-                EmptyState(
-                    icon = R.drawable.ic_dns,
-                    title = "No servers yet",
-                    message = "Tap the + button to add your first server."
-                )
-            } else {
+        if (data.servers.isEmpty()) {
+            EmptyState(
+                icon = R.drawable.ic_dns,
+                title = "No servers yet",
+                message = "Tap the + button to add your first server."
+            )
+        } else {
+            PullToRefreshBox(
+                isRefreshing = isRefreshing,
+                onRefresh = { viewModel.refreshAll() },
+                modifier = Modifier.fillMaxSize()
+            ) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize()
                 ) {
