@@ -14,11 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -42,12 +37,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.frinshy.sshorty.R
+import de.frinshy.sshorty.components.EmptyState
 import de.frinshy.sshorty.data.models.Server
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,16 +66,24 @@ fun ServersScreen(
             onRefresh = { viewModel.refreshAll() },
             modifier = Modifier.fillMaxSize()
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                items(data.servers) { server ->
-                    ServerCard(
-                        server = server,
-                        reachable = reachability[server.id],
-                        onEdit = { editingServer = server },
-                        onDelete = { viewModel.deleteServer(server) }
-                    )
+            if (data.servers.isEmpty()) {
+                EmptyState(
+                    icon = R.drawable.ic_dns,
+                    title = "No servers yet",
+                    message = "Tap the + button to add your first server."
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(data.servers) { server ->
+                        ServerCard(
+                            server = server,
+                            reachable = reachability[server.id],
+                            onEdit = { editingServer = server },
+                            onDelete = { viewModel.deleteServer(server) }
+                        )
+                    }
                 }
             }
         }
@@ -88,7 +94,7 @@ fun ServersScreen(
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
         ) {
-            Icon(Icons.Filled.Add, contentDescription = "Add server")
+            Icon(painterResource(R.drawable.ic_add), contentDescription = "Add server")
         }
     }
 
@@ -250,7 +256,7 @@ private fun ServerCard(
             },
             leadingContent = {
                 Icon(
-                    imageVector = Icons.Default.Dns,
+                    painter = painterResource(R.drawable.ic_dns),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -259,14 +265,14 @@ private fun ServerCard(
                 Row {
                     IconButton(onClick = onEdit) {
                         Icon(
-                            imageVector = Icons.Default.Edit,
+                            painter = painterResource(R.drawable.ic_edit),
                             contentDescription = "Edit server",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = onDelete) {
                         Icon(
-                            imageVector = Icons.Default.Delete,
+                            painter = painterResource(R.drawable.ic_delete),
                             contentDescription = "Delete server",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )

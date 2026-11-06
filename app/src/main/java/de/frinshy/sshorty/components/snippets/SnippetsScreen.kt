@@ -10,11 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -40,10 +35,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.frinshy.sshorty.R
+import de.frinshy.sshorty.components.EmptyState
 import de.frinshy.sshorty.data.models.Server
 import de.frinshy.sshorty.data.models.Snippet
 import kotlin.uuid.Uuid
@@ -58,32 +56,46 @@ fun SnippetsScreen(
     var editingSnippet by remember { mutableStateOf<Snippet?>(null) }
 
     Box(modifier = modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(data.snippets) { snippet ->
-                val server = data.servers.find { it.id == snippet.serverId }
-                SnippetCard(
-                    snippet = snippet,
-                    serverName = server?.name ?: "Unknown Server",
-                    onClick = { viewModel.executeSnippet(snippet) },
-                    onEdit = { editingSnippet = snippet },
-                    onDelete = { viewModel.deleteSnippet(snippet) }
-                )
+        if (data.snippets.isEmpty()) {
+            EmptyState(
+                icon = R.drawable.ic_terminal,
+                title = "No snippets yet",
+                message = if (data.servers.isEmpty()) {
+                    "Add a server first, then create snippets to run commands on it."
+                } else {
+                    "Tap the + button to create your first snippet."
+                }
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(data.snippets) { snippet ->
+                    val server = data.servers.find { it.id == snippet.serverId }
+                    SnippetCard(
+                        snippet = snippet,
+                        serverName = server?.name ?: "Unknown Server",
+                        onClick = { viewModel.executeSnippet(snippet) },
+                        onEdit = { editingSnippet = snippet },
+                        onDelete = { viewModel.deleteSnippet(snippet) }
+                    )
+                }
             }
         }
 
-        FloatingActionButton(
-            onClick = { showCreateDialog = true },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = "Add snippet")
+        if (data.servers.isNotEmpty()) {
+            FloatingActionButton(
+                onClick = { showCreateDialog = true },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+            ) {
+                Icon(painterResource(R.drawable.ic_add), contentDescription = "Add snippet")
+            }
         }
     }
 
-    if (showCreateDialog) {
+    if (showCreateDialog && data.servers.isNotEmpty()) {
         SnippetDialog(
             servers = data.servers,
             onDismiss = { showCreateDialog = false },
@@ -262,7 +274,7 @@ private fun SnippetCard(
             },
             leadingContent = {
                 Icon(
-                    imageVector = Icons.Default.Terminal,
+                    painter = painterResource(R.drawable.ic_terminal),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -271,14 +283,14 @@ private fun SnippetCard(
                 Row {
                     IconButton(onClick = onEdit) {
                         Icon(
-                            imageVector = Icons.Default.Edit,
+                            painter = painterResource(R.drawable.ic_edit),
                             contentDescription = "Edit server",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = onDelete) {
                         Icon(
-                            imageVector = Icons.Default.Delete,
+                            painter = painterResource(R.drawable.ic_delete),
                             contentDescription = "Delete server",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )

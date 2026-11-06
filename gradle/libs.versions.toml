@@ -1,5 +1,5 @@
 [versions]
-agp = "9.3.1"
+agp = "9.5.1"
 coreKtx = "1.19.0"
 coreSplashscreen = "1.2.0"
 jsch = "2.28.6"
@@ -10,7 +10,6 @@ lifecycleRuntimeKtx = "2.11.0"
 activityCompose = "1.13.0"
 kotlin = "2.4.10"
 composeBom = "2026.08.00"
-materialIconsExtended = "1.7.8"
 nav3Core = "1.1.6"
 datastore = "1.2.1"
 kotlinxSerialization = "1.11.0"
@@ -20,7 +19,6 @@ ksp = "2.3.10"
 sshlib = "0.4.2"
 
 [libraries]
-androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "materialIconsExtended" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
 jsch = { module = "com.github.mwiede:jsch", version.ref = "jsch" }
