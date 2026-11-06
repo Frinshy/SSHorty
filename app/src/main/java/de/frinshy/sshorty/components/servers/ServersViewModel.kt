@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 @HiltViewModel
@@ -41,7 +42,7 @@ class ServersViewModel @Inject constructor(
         viewModelScope.launch {
             data.map { it.servers }.distinctUntilChanged().collect { servers ->
                 servers.forEachIndexed { index, server ->
-                    if (index > 0) delay(index * 100L)
+                    if (index > 0) delay((index * 100L).milliseconds)
                     refreshReachability(server)
                 }
             }
