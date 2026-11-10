@@ -1,32 +1,35 @@
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+
 package de.frinshy.sshorty.components.snippets
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,14 +37,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.frinshy.sshorty.R
 import de.frinshy.sshorty.components.EmptyState
+import de.frinshy.sshorty.components.common.ConfirmDeleteDialog
+import de.frinshy.sshorty.components.common.FabClearance
+import de.frinshy.sshorty.components.common.FormSheet
+import de.frinshy.sshorty.components.common.groupedListItemColors
+import de.frinshy.sshorty.components.common.withListGutter
 import de.frinshy.sshorty.data.models.Server
 import de.frinshy.sshorty.data.models.Snippet
 import kotlin.uuid.Uuid
@@ -49,11 +58,16 @@ import kotlin.uuid.Uuid
 @Composable
 fun SnippetsScreen(
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
     viewModel: SnippetsViewModel = hiltViewModel()
 ) {
     val data by viewModel.data.collectAsStateWithLifecycle()
-    var showCreateDialog by remember { mutableStateOf(false) }
+    val running by viewModel.runningSnippets.collectAsStateWithLifecycle()
+    var showCreateSheet by remember { mutableStateOf(false) }
     var editingSnippet by remember { mutableStateOf<Snippet?>(null) }
+    var deletingSnippet by remember { mutableStateOf<Snippet?>(null) }
+
+    val listState = rememberLazyListState()
 
     Box(modifier = modifier.fillMaxSize()) {
         if (data.snippets.isEmpty()) {
@@ -61,71 +75,98 @@ fun SnippetsScreen(
                 icon = R.drawable.ic_terminal,
                 title = "No snippets yet",
                 message = if (data.servers.isEmpty()) {
-                    "Add a server first, then create snippets to run commands on it."
+                    "Add a server first, then save the commands you run on it."
                 } else {
-                    "Tap the + button to create your first snippet."
-                }
+                    "Save a command once, then run it with a single tap."
+                },
+                modifier = Modifier.padding(contentPadding)
             )
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize()
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = contentPadding.withListGutter(extraBottom = FabClearance),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
             ) {
-                items(data.snippets) { snippet ->
+                itemsIndexed(
+                    data.snippets,
+                    key = { _, snippet -> snippet.id.toString() }) { index, snippet ->
                     val server = data.servers.find { it.id == snippet.serverId }
-                    SnippetCard(
+                    SnippetItem(
                         snippet = snippet,
-                        serverName = server?.name ?: "Unknown Server",
-                        onClick = { viewModel.executeSnippet(snippet) },
+                        serverName = server?.name ?: "Unknown server",
+                        isRunning = snippet.id in running,
+                        index = index,
+                        count = data.snippets.size,
+                        onRun = { viewModel.executeSnippet(snippet) },
                         onEdit = { editingSnippet = snippet },
-                        onDelete = { viewModel.deleteSnippet(snippet) }
+                        modifier = Modifier.animateItem()
                     )
                 }
             }
         }
 
         if (data.servers.isNotEmpty()) {
-            FloatingActionButton(
-                onClick = { showCreateDialog = true },
+            ExtendedFloatingActionButton(
+                onClick = { showCreateSheet = true },
+                expanded = !listState.canScrollBackward,
+                icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                text = { Text("New snippet") },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
+                    .padding(contentPadding)
                     .padding(16.dp)
-            ) {
-                Icon(painterResource(R.drawable.ic_add), contentDescription = "Add snippet")
-            }
+            )
         }
     }
 
-    if (showCreateDialog && data.servers.isNotEmpty()) {
-        SnippetDialog(
+    if (showCreateSheet && data.servers.isNotEmpty()) {
+        SnippetSheet(
             servers = data.servers,
-            onDismiss = { showCreateDialog = false },
+            onDismiss = { showCreateSheet = false },
             onConfirm = { snippet ->
                 viewModel.addSnippet(snippet)
-                showCreateDialog = false
+                showCreateSheet = false
             }
         )
     }
 
     editingSnippet?.let { snippet ->
-        SnippetDialog(
+        SnippetSheet(
             snippet = snippet,
             servers = data.servers,
             onDismiss = { editingSnippet = null },
             onConfirm = { updatedSnippet ->
                 viewModel.updateSnippet(updatedSnippet)
                 editingSnippet = null
+            },
+            onDelete = {
+                deletingSnippet = snippet
+                editingSnippet = null
             }
+        )
+    }
+
+    deletingSnippet?.let { snippet ->
+        ConfirmDeleteDialog(
+            title = "Delete ${snippet.name}?",
+            text = "This snippet will be removed permanently.",
+            onConfirm = {
+                viewModel.deleteSnippet(snippet)
+                deletingSnippet = null
+            },
+            onDismiss = { deletingSnippet = null }
         )
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SnippetDialog(
+fun SnippetSheet(
     snippet: Snippet? = null,
     servers: List<Server>,
     onDismiss: () -> Unit,
-    onConfirm: (Snippet) -> Unit
+    onConfirm: (Snippet) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     var name by remember { mutableStateOf(snippet?.name ?: "") }
     var description by remember { mutableStateOf(snippet?.description ?: "") }
@@ -135,176 +176,145 @@ fun SnippetDialog(
     var expanded by remember { mutableStateOf(false) }
     val selectedServer = servers.find { it.id == serverId }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = if (snippet == null) "Create New Snippet" else "Edit Snippet") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Name") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Description (Optional)") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    OutlinedTextField(
-                        value = selectedServer?.name ?: "Select Server",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Server") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth()
+    FormSheet(
+        title = if (snippet == null) "New snippet" else "Edit snippet",
+        confirmLabel = if (snippet == null) "Add" else "Save",
+        confirmEnabled = name.isNotBlank() && command.isNotBlank() && serverId != null,
+        onConfirm = {
+            serverId?.let { id ->
+                onConfirm(
+                    (snippet ?: Snippet(
+                        name = "",
+                        description = null,
+                        serverId = id,
+                        command = ""
+                    )).copy(
+                        name = name,
+                        description = description.ifBlank { null },
+                        serverId = id,
+                        command = command
                     )
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        servers.forEach { server ->
-                            DropdownMenuItem(
-                                text = { Text(server.name) },
-                                onClick = {
-                                    serverId = server.id
-                                    expanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = command,
-                    onValueChange = { command = it },
-                    label = { Text("Command") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3
                 )
             }
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    serverId?.let { id ->
-                        onConfirm(
-                            (snippet ?: Snippet(
-                                name = "",
-                                description = null,
-                                serverId = id,
-                                command = ""
-                            )).copy(
-                                name = name,
-                                description = description.ifBlank { null },
-                                serverId = id,
-                                command = command
-                            )
-                        )
-                    }
-                },
-                enabled = name.isNotBlank() && command.isNotBlank() && serverId != null
+        onDismiss = onDismiss,
+        onDelete = onDelete,
+    ) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Name") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = description,
+            onValueChange = { description = it },
+            label = { Text("Description (optional)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = selectedServer?.name ?: "Select server",
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Server") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth()
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
             ) {
-                Text(if (snippet == null) "Create" else "Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                servers.forEach { server ->
+                    DropdownMenuItem(
+                        text = { Text(server.name) },
+                        onClick = {
+                            serverId = server.id
+                            expanded = false
+                        }
+                    )
+                }
             }
         }
-    )
+
+        OutlinedTextField(
+            value = command,
+            onValueChange = { command = it },
+            label = { Text("Command") },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+            modifier = Modifier.fillMaxWidth(),
+            minLines = 3
+        )
+    }
 }
 
 @Composable
-private fun SnippetCard(
+private fun SnippetItem(
     snippet: Snippet,
     serverName: String,
-    onClick: () -> Unit,
+    isRunning: Boolean,
+    index: Int,
+    count: Int,
+    onRun: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    modifier: Modifier = Modifier,
 ) {
-    ElevatedCard(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        ListItem(
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-            headlineContent = {
-                Text(
-                    text = snippet.name,
-                    style = MaterialTheme.typography.titleMedium
-                )
-            },
-            supportingContent = {
-                Column {
-                    Text(
-                        text = "Server: $serverName",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    snippet.description?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1
-                        )
-                    }
+    SegmentedListItem(
+        onClick = onEdit,
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = groupedListItemColors(),
+        modifier = modifier,
+        overlineContent = { Text(serverName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Column {
+                snippet.description?.let {
+                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-            },
-            leadingContent = {
-                Icon(
-                    painter = painterResource(R.drawable.ic_terminal),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
+                Text(
+                    text = snippet.command,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-            },
-            trailingContent = {
-                Row {
-                    IconButton(onClick = onEdit) {
+            }
+        },
+        trailingContent = {
+            // Running is the primary action, so it gets the one filled control in the row.
+            AnimatedContent(
+                targetState = isRunning,
+                contentAlignment = Alignment.Center,
+                label = "snippet-run"
+            ) { running ->
+                if (running) {
+                    ContainedLoadingIndicator()
+                } else {
+                    FilledIconButton(onClick = onRun, shapes = IconButtonDefaults.shapes()) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_edit),
-                            contentDescription = "Edit server",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = onDelete) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_delete),
-                            contentDescription = "Delete server",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            painterResource(R.drawable.ic_play_arrow),
+                            contentDescription = "Run ${snippet.name}"
                         )
                     }
                 }
             }
-        )
+        },
+    ) {
+        Text(snippet.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Preview
 @Composable
-private fun SnippetCardPreview() {
-    SnippetCard(
+private fun SnippetItemPreview() {
+    SnippetItem(
         snippet = Snippet(
             name = "Update System",
             description = "Runs apt update and upgrade",
@@ -312,8 +322,10 @@ private fun SnippetCardPreview() {
             command = "sudo apt update && sudo apt upgrade -y"
         ),
         serverName = "Production Server",
-        onClick = { },
+        isRunning = false,
+        index = 0,
+        count = 1,
+        onRun = { },
         onEdit = { },
-        onDelete = { },
     )
 }

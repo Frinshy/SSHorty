@@ -12,9 +12,13 @@ import de.frinshy.sshorty.data.models.Data
 import de.frinshy.sshorty.data.models.Server
 import de.frinshy.sshorty.data.models.Snippet
 import de.frinshy.sshorty.util.executeSshCommand
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.uuid.Uuid
 
 @HiltViewModel
 class SnippetsViewModel @Inject constructor(
@@ -22,6 +26,9 @@ class SnippetsViewModel @Inject constructor(
 ) : ViewModel() {
 
     val data: StateFlow<Data> = repository.data
+
+    private val _runningSnippets = MutableStateFlow<Set<Uuid>>(emptySet())
+    val runningSnippets: StateFlow<Set<Uuid>> = _runningSnippets.asStateFlow()
 
     fun addSnippet(snippet: Snippet) {
         repository.updateAsync {
@@ -44,6 +51,8 @@ class SnippetsViewModel @Inject constructor(
 
     fun executeSnippet(snippet: Snippet) {
         val server: Server = data.value.servers.find { it.id == snippet.serverId } ?: return
+        if (snippet.id in _runningSnippets.value) return
+        _runningSnippets.update { it + snippet.id }
 
         viewModelScope.launch {
             try {
@@ -58,6 +67,8 @@ class SnippetsViewModel @Inject constructor(
             } catch (e: Exception) {
                 Log.e("SnippetsViewModel", "SSH execution failed", e)
                 Toast.makeText(context, "SSH Error: ${e.message}", Toast.LENGTH_LONG).show()
+            } finally {
+                _runningSnippets.update { it - snippet.id }
             }
         }
     }
