@@ -1,56 +1,60 @@
 package de.frinshy.sshorty
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
-import de.frinshy.sshorty.components.navigation.NavigationBarExample
-import de.frinshy.sshorty.data.SettingsRepository
-import de.frinshy.sshorty.ui.theme.SSHortyTheme
-import javax.inject.Inject
+import de.frinshy.sshorty.core.designsystem.theme.SSHortyTheme
+import de.frinshy.sshorty.core.model.ThemeMode
+import de.frinshy.sshorty.ui.SSHortyApp
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    @Inject
-    lateinit var settingsRepository: SettingsRepository
+    private val viewModel: MainActivityViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
-        
-        // 1. Enable edge-to-edge support at the window level
+
+        // Hold the splash screen until the saved theme is known, so the app never flashes in the
+        // wrong colors.
+        splashScreen.setKeepOnScreenCondition { viewModel.uiState.value is MainActivityUiState.Loading }
         enableEdgeToEdge()
-        
+
         setContent {
-            // 2. Observe settings at the very top of the hierarchy
-            // Use collectAsStateWithLifecycle for efficient, lifecycle-aware updates
-            val settings by settingsRepository.data.collectAsStateWithLifecycle()
-            
-            // 3. Apply settings immediately to the theme
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val settings = (uiState as? MainActivityUiState.Success)?.settings
+            val darkTheme = when (settings?.themeMode) {
+                ThemeMode.Light -> false
+                ThemeMode.Dark -> true
+                ThemeMode.System, null -> isSystemInDarkTheme()
+            }
+
+            // System bar icons must contrast with the app's theme, which can differ from the
+            // system's when the user picks light or dark explicitly.
+            DisposableEffect(darkTheme) {
+                val barStyle =
+                    SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme }
+                enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+                onDispose {}
+            }
+
             SSHortyTheme(
-                darkTheme = settings.darkMode ?: isSystemInDarkTheme(),
-                dynamicColor = settings.dynamicColors
+                darkTheme = darkTheme,
+                dynamicColor = settings?.dynamicColors ?: true,
             ) {
                 SSHortyApp()
             }
         }
     }
-}
-
-@PreviewScreenSizes
-@Composable
-fun SSHortyApp() {
-    NavigationBarExample(
-        modifier = Modifier.fillMaxSize()
-    )
 }

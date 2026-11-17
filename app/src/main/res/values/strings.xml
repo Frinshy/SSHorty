@@ -1,3 +1,78 @@
 <resources>
     <string name="app_name">SSHorty</string>
+
+    <!-- Top-level destinations -->
+    <string name="destination_snippets">Snippets</string>
+    <string name="destination_servers">Servers</string>
+    <string name="destination_settings">Settings</string>
+
+    <!-- Common actions -->
+    <string name="action_add">Add</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <!-- Title of the delete confirmation. %1$s is the name of the server or snippet. -->
+    <string name="delete_dialog_title">Delete %1$s?</string>
+
+    <!-- Form fields -->
+    <string name="field_name">Name</string>
+    <string name="field_host">Host</string>
+    <string name="field_port">Port</string>
+    <string name="field_user">User</string>
+    <string name="field_password">Password</string>
+    <string name="field_description">Description (optional)</string>
+    <string name="field_server">Server</string>
+    <string name="field_command">Command</string>
+    <string name="password_show">Show password</string>
+    <string name="password_hide">Hide password</string>
+
+    <!-- Servers -->
+    <string name="server_new">New server</string>
+    <string name="server_edit">Edit server</string>
+    <string name="servers_empty_title">No servers yet</string>
+    <string name="servers_empty_message">Add a server to check its status and run snippets on it.</string>
+    <string name="servers_delete_message">Snippets that target this server will stop working until you assign them to another one.</string>
+    <string name="server_status_online">Online</string>
+    <string name="server_status_offline">Offline</string>
+    <string name="server_status_checking">Checking…</string>
+
+    <!-- Snippets -->
+    <string name="snippet_new">New snippet</string>
+    <string name="snippet_edit">Edit snippet</string>
+    <string name="snippet_select_server">Select a server</string>
+    <string name="snippet_server_removed">Server removed</string>
+    <!-- Accessibility label of a snippet\'s run button. %1$s is the snippet name. -->
+    <string name="snippet_run">Run %1$s</string>
+    <string name="snippets_empty_title">No snippets yet</string>
+    <string name="snippets_empty_message">Save a command once, then run it with a single tap.</string>
+    <string name="snippets_empty_message_no_servers">Add a server first, then save the commands you run on it.</string>
+    <string name="snippets_need_server">Snippets need a server to run on</string>
+    <string name="snippets_add_server">Add server</string>
+    <string name="snippets_delete_message">This snippet will be removed permanently.</string>
+
+    <!-- Run results. %1$s is the snippet name unless noted otherwise. -->
+    <string name="run_succeeded">%1$s finished</string>
+    <string name="run_exit_code">%1$s failed with exit code %2$d</string>
+    <!-- %2$s is a signal name such as KILL or TERM. -->
+    <string name="run_signal">%1$s was stopped by SIG%2$s</string>
+    <string name="run_exit_unknown">%1$s ended without reporting a result</string>
+    <!-- %1$s is the server name. -->
+    <string name="run_failed_connection">Couldn\'t connect to %1$s</string>
+    <string name="run_failed_authentication">%1$s didn\'t accept the user name or password</string>
+    <string name="run_failed_rejected">%1$s refused to run the command</string>
+    <string name="run_show_output">Details</string>
+    <string name="run_output">Output</string>
+    <string name="run_errors">Errors</string>
+    <string name="run_details">Details</string>
+
+    <!-- Settings -->
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_colors">Dynamic colors</string>
+    <string name="settings_dynamic_colors_description">Use colors from your wallpaper</string>
+    <string name="settings_dynamic_colors_unsupported">Requires Android 12 or newer</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_version">Version %1$s</string>
 </resources>
