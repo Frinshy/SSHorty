@@ -68,7 +68,7 @@ internal fun SSHortyNavigationToolbar(
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
-    val toolbarColors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
+    val toolbarColors = FloatingToolbarDefaults.standardFloatingToolbarColors()
 
     // Keeps the button's label while it animates away on a destination without an action.
     var lastPrimaryAction by remember { mutableStateOf(currentDestination.primaryAction) }
@@ -137,7 +137,7 @@ internal fun SSHortyNavigationToolbar(
                     .padding(start = 8.dp)
                     .size(56.dp)
             ) {
-                FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onPrimaryAction) {
+                FloatingToolbarDefaults.StandardFloatingActionButton(onClick = onPrimaryAction) {
                     Icon(
                         painterResource(R.drawable.ic_add),
                         contentDescription = lastPrimaryAction?.let { stringResource(it) },
