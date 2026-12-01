@@ -45,8 +45,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // R8: shrinks, optimizes and obfuscates. Library keep rules come from the libraries;
+            // anything else needed is in src/main/keepRules.
             optimization {
-                enable = false
+                enable = true
             }
         }
     }

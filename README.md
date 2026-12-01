@@ -22,7 +22,7 @@ commands once, then restart containers, update your Raspberry Pi or check disk s
 
 ## Install
 
-Download the latest APK from [Releases](../../releases/latest) and open it on your phone (Android 7.0 or newer).
+Download the latest `SSHorty-<version>.apk` from [Releases](../../releases/latest) and open it on your phone (Android 7.0 or newer).
 If Android asks, allow installing unknown apps. To update, install a newer APK the same way; your data is kept.
 
 Want new features early? Every change is also published as a `dev-<number>` prerelease on the
@@ -49,6 +49,9 @@ access, which the app needs to reach servers on your home network. It doesn't us
 
 Issues and pull requests are welcome. To build, open the project in Android Studio or run `./gradlew installDebug`
 with a phone connected. Please run `./gradlew lint test` before opening a pull request.
+
+Release builds are shrunk with R8. If something works in a debug build but not in a release build
+(`./gradlew installRelease`), it most likely needs a keep rule in `app/src/main/keepRules/rules.keep`.
 
 ## License
 

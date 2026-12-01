@@ -1,12 +1,8 @@
-# Add project specific R8 rules here.
-# AGP will combine all keep rule files in src/main/keepRules to pass to R8
-#
-# For more details, see
-#   https://d.android.com/r/tools/r8/keep-rules
+# R8 keep rules for SSHorty. AGP passes every file in src/main/keepRules to R8, together with the
+# rules the libraries ship themselves.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# sshlib registers its own JCA security provider (Ed25519Provider). It builds the provider's class
+# names from its package name and the JCA framework then instantiates them by reflection, so the
+# crypto classes must keep their package, names and constructors. sshlib ships no rules for this.
+-keeppackagenames org.connectbot.sshlib.crypto.**
+-keep class org.connectbot.sshlib.crypto.** { *; }
