@@ -80,4 +80,9 @@
     <string name="settings_dynamic_colors_unsupported">Requires Android 12 or newer</string>
     <string name="settings_section_about">About</string>
     <string name="settings_version">Version %1$s</string>
+    <string name="settings_developer">Developer</string>
+    <string name="settings_developer_name" translatable="false">Frinshy</string>
+    <string name="settings_source_code">Source code</string>
+    <string name="settings_source_code_link" translatable="false">github.com/Frinshy/SSHorty</string>
+    <string name="settings_opens_in_browser">Opens in your browser</string>
 </resources>

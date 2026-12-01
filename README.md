@@ -7,7 +7,7 @@ commands once, then restart containers, update your Raspberry Pi or check disk s
   <img src="screenshots/snippets.png" alt="Snippets: saved commands, each with the server it runs on" width="23%">
   <img src="screenshots/servers.png" alt="Servers: three online, one offline" width="23%">
   <img src="screenshots/editor.png" alt="Editing a snippet: name, description, server, command and ask before running" width="23%">
-  <img src="screenshots/settings.png" alt="Settings: theme and dynamic colors" width="23%">
+  <img src="screenshots/settings.png" alt="Settings: theme, dynamic colors, version, developer and source code" width="23%">
 </p>
 
 ## Features

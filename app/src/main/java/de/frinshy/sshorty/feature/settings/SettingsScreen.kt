@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -153,7 +154,7 @@ private fun SettingsContent(
 
             item {
                 SegmentedListItem(
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
+                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                     colors = groupedListItemColors(),
                     leadingContent = {
                         Icon(painterResource(R.drawable.ic_info), contentDescription = null)
@@ -165,7 +166,58 @@ private fun SettingsContent(
                     Text(stringResource(R.string.app_name))
                 }
             }
+
+            item {
+                LinkItem(
+                    title = stringResource(R.string.settings_developer),
+                    subtitle = stringResource(R.string.settings_developer_name),
+                    icon = R.drawable.ic_person,
+                    url = DEVELOPER_URL,
+                    index = 1,
+                )
+            }
+
+            item {
+                LinkItem(
+                    title = stringResource(R.string.settings_source_code),
+                    subtitle = stringResource(R.string.settings_source_code_link),
+                    icon = R.drawable.ic_code,
+                    url = SOURCE_CODE_URL,
+                    index = 2,
+                )
+            }
         }
+    }
+}
+
+private const val DEVELOPER_URL = "https://github.com/Frinshy"
+private const val SOURCE_CODE_URL = "https://github.com/Frinshy/SSHorty"
+
+/** A row of the About group that opens [url] in the browser. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun LinkItem(
+    title: String,
+    subtitle: String,
+    @DrawableRes icon: Int,
+    url: String,
+    index: Int,
+) {
+    val uriHandler = LocalUriHandler.current
+    SegmentedListItem(
+        onClick = { uriHandler.openUri(url) },
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = 3),
+        colors = groupedListItemColors(),
+        leadingContent = { Icon(painterResource(icon), contentDescription = null) },
+        trailingContent = {
+            Icon(
+                painterResource(R.drawable.ic_open_in_new),
+                contentDescription = stringResource(R.string.settings_opens_in_browser),
+            )
+        },
+        supportingContent = { Text(subtitle) },
+    ) {
+        Text(title)
     }
 }
 
