@@ -1,0 +1,7 @@
+# Default gitleaks rules, plus allowlists for known false positives.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Android Studio planning mode state: UUID map keys, not secrets (untracked since, still in history)"
+paths = ['''^\.idea/planningMode\.xml$''']

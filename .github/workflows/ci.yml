@@ -1,0 +1,169 @@
+name: CI
+
+# One workflow for checks, dev builds and releases, so github.run_number (the versionCode) only grows:
+# - pull requests: secret scan, lint, unit tests and the APK
+# - push to main: the same, then a prerelease "dev-<build>" with the APK (the newest 10 are kept)
+# - push of a tag v<version> (e.g. v1.2.0): the same, then a release with the APK
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Android versionCode. Must only grow, which is why releases run in this workflow too.
+  APP_BUILD: ${{ github.run_number }}
+  # On tags: versionName without the -dev suffix.
+  APP_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # The gitleaks CLI directly: the gitleaks action needs extra token permissions on pull requests.
+      - run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --verbose .
+
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-37.1
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Version
+        id: version
+        run: |
+          if [ "$APP_RELEASE" = true ]; then
+            version="${GITHUB_REF_NAME#v}"
+            # The tag decides the version of a release; gradle.properties only seeds dev builds.
+            echo "GRADLE_ARGS=-Papp.version=$version" >> "$GITHUB_ENV"
+          else
+            version="$(grep '^app.version=' gradle.properties | cut -d= -f2)-dev.${APP_BUILD}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # Release key from secrets. Falls back to the shared debug keystore (DEBUG_KEYSTORE) so dev builds
+      # still update each other, and to the runner's own debug key when neither is available (fork PRs).
+      - name: Signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
+        run: |
+          keystore="$RUNNER_TEMP/signing.jks"
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$keystore"
+            {
+              echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+              echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+              echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+          elif [ -n "$DEBUG_KEYSTORE" ]; then
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set; signing with the debug keystore."
+            echo "$DEBUG_KEYSTORE" | base64 -d > "$keystore"
+            {
+              echo "ANDROID_KEYSTORE_PASSWORD=android"
+              echo "ANDROID_KEY_ALIAS=androiddebugkey"
+              echo "ANDROID_KEY_PASSWORD=android"
+            } >> "$GITHUB_ENV"
+          else
+            exit 0
+          fi
+          echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+      - run: ./gradlew lintRelease test assembleRelease $GRADLE_ARGS --console=plain
+      - run: mv app/build/outputs/apk/release/app-release.apk "SSHorty-${{ steps.version.outputs.version }}.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: SSHorty-*.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reports
+          path: "**/build/reports/"
+
+  # Every push to main: a prerelease with the APK. Keeps the newest 10 dev builds.
+  prerelease:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [secret-scan, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: prerelease
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: android
+          path: dist
+      - name: Publish
+        run: |
+          short_sha="${GITHUB_SHA::7}"
+          message="$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq .commit.message)"
+          gh release create "dev-${APP_BUILD}" dist/*.apk \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Dev build ${APP_BUILD} (${short_sha})" \
+            --notes "Automatic build of \`main\` at ${short_sha}: \`SSHorty-${VERSION}.apk\` (versionCode ${APP_BUILD}).
+
+          ## Latest change
+          ${message}"
+      - name: Delete old dev builds
+        run: |
+          gh release list --limit 100 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease) | .tagName' \
+            | grep '^dev-' | sort -t- -k2 -n -r | tail -n +11 \
+            | xargs -r -I{} gh release delete {} --yes --cleanup-tag
+
+  # Every tag v<version>: a release with the APK and notes generated from the changes since the last release.
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [secret-scan, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: android
+          path: dist
+      - name: Publish
+        run: |
+          # Notes cover everything since the previous release, not since the last dev build.
+          previous="$(gh release list --limit 100 --exclude-pre-releases --json tagName --jq '.[].tagName' | grep '^v' | head -n 1 || true)"
+          gh release create "$GITHUB_REF_NAME" dist/*.apk \
+            --verify-tag \
+            --title "SSHorty ${GITHUB_REF_NAME}" \
+            --generate-notes ${previous:+--notes-start-tag "$previous"} \
+            --latest

@@ -1,7 +1,5 @@
 package de.frinshy.sshorty.util
 
-import com.jcraft.jsch.ChannelExec
-import com.jcraft.jsch.JSch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -68,6 +66,29 @@ private fun probeSsh(host: String, port: Int, timeoutMs: Int): Boolean = try {
     false
 }
 
+/** sudo's default prompt (`[sudo] password for user: `), or the plain `Password:` some systems use. */
+private val SudoPrompt = Regex("""^(\[sudo] password for [^:]*|Password): ?$""")
+
+/** Highest number of sudo prompts answered per command; sudo itself gives up after three wrong tries. */
+private const val MAX_SUDO_ANSWERS = 3
+
+/**
+ * Whether [line], the output after the last line break, is sudo asking for a password. Only sudo's
+ * own prompts count, so the password is never typed into another program's prompt.
+ */
+internal fun isSudoPrompt(line: String): Boolean = SudoPrompt.matches(line.trimStart('\r'))
+
+/**
+ * Connects to [host]:[port], authenticates as [user] with [password], runs [command] and
+ * returns its exit code plus the captured output.
+ *
+ * The command runs in a pseudo terminal, like when typed into an SSH session, so `sudo` works:
+ * when it asks for a password, [password] is sent. With a terminal, stderr is merged into stdout.
+ *
+ * Host keys are not verified (see [AllowAllHostKeyVerifier]). Runs on [Dispatchers.IO].
+ *
+ * @throws IllegalStateException if connecting, authenticating or starting the command fails.
+ */
 suspend fun executeSshCommand(
     host: String,
     port: Int = 22,
@@ -91,21 +112,31 @@ suspend fun executeSshCommand(
 
         val session = checkNotNull(client.openSession()) { "Failed to open SSH session" }
         session.use {
+            // "dumb" keeps programs from drawing colors and progress bars into the captured output.
+            check(session.requestPty("dumb", 120, 40, 0, 0, byteArrayOf())) { "Server rejected terminal request" }
             check(session.requestExec(command)) { "Server rejected exec request" }
 
-            val stdoutBuilder = StringBuilder()
-            val stderrBuilder = StringBuilder()
+            val stdout = ByteArrayOutputStream()
+            val stderr = ByteArrayOutputStream()
 
             coroutineScope {
                 launch {
+                    var currentLine = ""
+                    var sudoAnswers = 0
                     for (chunk in session.stdout) {
-                        stdoutBuilder.append(String(chunk, Charsets.UTF_8))
+                        stdout.write(chunk)
+                        // Prompts are ASCII, so decoding chunk by chunk can't split one.
+                        val text = currentLine + String(chunk, Charsets.UTF_8)
+                        currentLine = text.substringAfterLast('\n').takeLast(200)
+                        if (sudoAnswers < MAX_SUDO_ANSWERS && isSudoPrompt(currentLine)) {
+                            sudoAnswers++
+                            currentLine = ""
+                            session.write("$password\n".toByteArray())
+                        }
                     }
                 }
                 launch {
-                    for (chunk in session.stderr) {
-                        stderrBuilder.append(String(chunk, Charsets.UTF_8))
-                    }
+                    for (chunk in session.stderr) stderr.write(chunk)
                 }
             }
 
@@ -118,73 +149,11 @@ suspend fun executeSshCommand(
 
             SshCommandResult(
                 exitCode = exitCode,
-                stdout = stdoutBuilder.toString(),
-                stderr = stderrBuilder.toString()
+                stdout = stdout.toString(Charsets.UTF_8.name()),
+                stderr = stderr.toString(Charsets.UTF_8.name())
             )
         }
     } finally {
         client.disconnect()
-    }
-}
-
-/**
- * Connects to [host]:[port] as [user], runs a single [command] over SSH,
- * and returns its exit code plus captured stdout/stderr.
- *
- * Uses mwiede/jsch. Runs on Dispatchers.IO so it's safe to call from
- * a ViewModel/coroutine scope on Android without blocking the main thread.
- */
-suspend fun executeSshCommand2(
-    host: String,
-    port: Int = 22,
-    user: String,
-    password: String? = null,
-    privateKeyPath: String? = null,
-    command: String,
-    connectTimeoutMs: Int = 10_000,
-    commandTimeoutMs: Long = 15_000
-): SshCommandResult = withContext(Dispatchers.IO) {
-    val jsch = JSch()
-    privateKeyPath?.let { jsch.addIdentity(it) }
-
-    val session = jsch.getSession(user, host, port).apply {
-        password?.let { setPassword(it) }
-        // In production, load known_hosts instead of disabling this check.
-        setConfig("StrictHostKeyChecking", "no")
-        timeout = connectTimeoutMs
-    }
-
-    try {
-        session.connect(connectTimeoutMs)
-
-        val stdoutStream = ByteArrayOutputStream()
-        val stderrStream = ByteArrayOutputStream()
-
-        val channel = session.openChannel("exec") as ChannelExec
-        channel.setCommand(command)
-        channel.setOutputStream(stdoutStream)
-        channel.setErrStream(stderrStream)
-
-        try {
-            channel.connect(connectTimeoutMs)
-
-            val deadline = System.currentTimeMillis() + commandTimeoutMs
-            while (!channel.isClosed) {
-                if (System.currentTimeMillis() > deadline) {
-                    throw RuntimeException("SSH command timed out after ${commandTimeoutMs}ms")
-                }
-                delay(50.milliseconds)
-            }
-
-            SshCommandResult(
-                exitCode = channel.exitStatus.toString(),
-                stdout = stdoutStream.toString(Charsets.UTF_8.name()),
-                stderr = stderrStream.toString(Charsets.UTF_8.name())
-            )
-        } finally {
-            channel.disconnect()
-        }
-    } finally {
-        session.disconnect()
     }
 }

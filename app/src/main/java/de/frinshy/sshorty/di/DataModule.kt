@@ -6,10 +6,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import de.frinshy.sshorty.data.AppRepository
 import de.frinshy.sshorty.data.DataRepository
 import de.frinshy.sshorty.data.SettingsRepository
-import de.frinshy.sshorty.data.models.AppData
 import de.frinshy.sshorty.data.models.Data
 import de.frinshy.sshorty.data.models.Settings
 import de.frinshy.sshorty.util.createJsonDataStore
@@ -44,23 +42,6 @@ object DataModule {
                 fileName = "settings.json",
                 serializer = Settings.serializer(),
                 defaultValue = Settings(),
-                scope = scope
-            )
-        )
-    }
-
-    @Provides
-    @Singleton
-    fun provideAppRepository(
-        @ApplicationContext context: Context,
-        @ApplicationScope scope: CoroutineScope
-    ): AppRepository {
-        return AppRepository(
-            dataStore = createJsonDataStore(
-                context = context,
-                fileName = "appdata.json",
-                serializer = AppData.serializer(),
-                defaultValue = AppData(),
                 scope = scope
             )
         )

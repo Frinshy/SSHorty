@@ -61,7 +61,7 @@ class JsonDataStore<T>(
 }
 
 /**
- * Helper to create a JsonDataStore easily.
+ * Creates a [JsonDataStore] backed by `files/datastore/[fileName]`.
  */
 fun <T> createJsonDataStore(
     context: Context,
@@ -70,13 +70,6 @@ fun <T> createJsonDataStore(
     defaultValue: T,
     scope: CoroutineScope
 ): JsonDataStore<T> {
-    // We can't use the 'dataStore' delegate here directly as a property, 
-    // but we can create a DataStore instance.
-    // However, DataStore instances should be singletons per file.
-    // For simplicity in this pattern, we rely on the user providing the DataStore instance 
-    // or using a factory that ensures singletons.
-    
-    // A better way is to define the delegate and then wrap it.
     return JsonDataStore(
         dataStore = DataStoreFactory.getOrCreate(context, fileName, serializer, defaultValue),
         scope = scope,
@@ -92,6 +85,7 @@ private object DataStoreFactory {
     private val instances = mutableMapOf<String, DataStore<*>>()
 
     @Suppress("UNCHECKED_CAST")
+    @Synchronized
     fun <T> getOrCreate(
         context: Context,
         fileName: String,
@@ -99,7 +93,6 @@ private object DataStoreFactory {
         defaultValue: T
     ): DataStore<T> {
         return instances.getOrPut(fileName) {
-            // Using a simple file-based DataStore creation
             androidx.datastore.core.DataStoreFactory.create(
                 serializer = JsonSerializer(serializer, defaultValue),
                 produceFile = { context.filesDir.resolve("datastore/$fileName") }

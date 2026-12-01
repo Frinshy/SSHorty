@@ -9,5 +9,7 @@ data class Snippet(
     var name: String,
     var description: String?,
     var serverId: Uuid,
-    var command: String
+    var command: String,
+    /** Show a confirmation with the command before running it. */
+    var confirmBeforeRun: Boolean = true,
 )

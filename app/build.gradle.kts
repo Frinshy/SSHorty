@@ -1,5 +1,3 @@
-import java.util.Date
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -8,20 +6,28 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-val timestamp = (Date().time / 60000).toInt()
+/** CI build number (`APP_BUILD`); becomes the versionCode so every CI build installs as an update. */
+val appBuild = providers.environmentVariable("APP_BUILD").orNull?.toIntOrNull()
+
+/** Set by the release workflow: the version is then used as is, without the `-dev.N` suffix. */
+val isRelease = providers.environmentVariable("APP_RELEASE").orNull == "true"
+
+/** Signing key from the environment (CI secrets). Without it, release builds use the local debug key. */
+val keystorePath = providers.environmentVariable("ANDROID_KEYSTORE_PATH").orNull
 
 android {
     namespace = "de.frinshy.sshorty"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     signingConfigs {
-        create("debugCi") {
-            val keystoreFile = rootProject.file("debug.keystore")
-            if (keystoreFile.exists()) {
-                storeFile = keystoreFile
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("ANDROID_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("ANDROID_KEY_PASSWORD").get()
             }
         }
     }
@@ -30,19 +36,15 @@ android {
         applicationId = "de.frinshy.sshorty"
         minSdk = 24
         targetSdk = 37
-        versionCode = timestamp
-        versionName = project.findProperty("versionName")?.toString() ?: "0.0.3"
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        versionCode = appBuild ?: 1
+        versionName = providers.gradleProperty("app.version").get().let { version ->
+            if (appBuild != null && !isRelease) "$version-dev.$appBuild" else version
+        }
     }
 
     buildTypes {
-        debug {
-            if (rootProject.file("debug.keystore").exists()) {
-                signingConfig = signingConfigs.getByName("debugCi")
-            }
-        }
         release {
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             optimization {
                 enable = false
             }
@@ -68,7 +70,6 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material3.adaptive.navigation.suite)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
@@ -85,12 +86,6 @@ dependencies {
     implementation(libs.androidx.datastore.core)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
-    implementation(libs.jsch)
     implementation(libs.sshlib)
 }
