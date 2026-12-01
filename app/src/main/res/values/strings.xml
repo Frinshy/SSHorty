@@ -11,6 +11,7 @@
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_delete">Delete</string>
+    <string name="action_run">Run</string>
     <!-- Title of the delete confirmation. %1$s is the name of the server or snippet. -->
     <string name="delete_dialog_title">Delete %1$s?</string>
 
@@ -40,6 +41,10 @@
     <string name="snippet_new">New snippet</string>
     <string name="snippet_edit">Edit snippet</string>
     <string name="snippet_select_server">Select a server</string>
+    <string name="field_confirm_before_run">Ask before running</string>
+    <string name="field_confirm_before_run_summary">Show the command and wait for your OK, so a stray tap can\'t run it</string>
+    <string name="run_confirm_title">Run %1$s?</string>
+    <string name="run_confirm_message">This command runs on %1$s:</string>
     <string name="snippet_server_removed">Server removed</string>
     <!-- Accessibility label of a snippet\'s run button. %1$s is the snippet name. -->
     <string name="snippet_run">Run %1$s</string>

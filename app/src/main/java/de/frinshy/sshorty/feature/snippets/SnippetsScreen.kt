@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.frinshy.sshorty.R
+import de.frinshy.sshorty.core.permission.LocalNetworkPermissionEffect
 import de.frinshy.sshorty.core.designsystem.component.ConfirmDeleteDialog
 import de.frinshy.sshorty.core.designsystem.component.EmptyState
 import de.frinshy.sshorty.core.designsystem.component.GroupedListArrangement
@@ -80,9 +81,11 @@ fun SnippetsScreen(
     var isCreating by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmingId by rememberSaveable { mutableStateOf<String?>(null) }
     var shownResult by remember { mutableStateOf<SnippetRunResult?>(null) }
 
     val hasServers = success?.servers?.isNotEmpty() == true
+    LocalNetworkPermissionEffect(needed = hasServers)
     var showNeedsServerHint by remember { mutableStateOf(false) }
     LaunchedEffect(createRequested, success != null) {
         // Wait until the data has loaded, so we know whether there is a server to run on.
@@ -122,7 +125,10 @@ fun SnippetsScreen(
     SnippetsContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
-        onRun = { viewModel.runSnippet(it.id) },
+        onRun = { snippet ->
+            if (snippet.confirmBeforeRun) confirmingId = snippet.id.toString()
+            else viewModel.runSnippet(snippet.id)
+        },
         onEdit = { editingId = it.id.toString() },
         onAddServer = onAddServer,
         modifier = modifier,
@@ -169,6 +175,18 @@ fun SnippetsScreen(
                 deletingId = null
             },
             onDismiss = { deletingId = null },
+        )
+    }
+
+    success?.snippets.orEmpty().find { it.snippet.id.toString() == confirmingId }?.let { item ->
+        RunConfirmDialog(
+            snippet = item.snippet,
+            serverName = item.server?.name ?: stringResource(R.string.snippet_server_removed),
+            onConfirm = {
+                viewModel.runSnippet(item.snippet.id)
+                confirmingId = null
+            },
+            onDismiss = { confirmingId = null },
         )
     }
 

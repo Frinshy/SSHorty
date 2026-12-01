@@ -11,4 +11,6 @@ data class Snippet(
     val description: String? = null,
     val serverId: Uuid,
     val command: String,
+    /** Show the command and wait for the user's OK before running it. */
+    val confirmBeforeRun: Boolean = true,
 )

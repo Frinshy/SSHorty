@@ -21,7 +21,10 @@ import org.connectbot.sshlib.SshClientConfig
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
 
-/** [SshExecutor] backed by ConnectBot's sshlib, using password authentication. */
+/**
+ * [SshExecutor] backed by ConnectBot's sshlib, using password authentication. Commands run in a
+ * pseudo terminal, and the server's password is entered when sudo asks for it.
+ */
 class SshlibExecutor @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : SshExecutor {
@@ -67,13 +70,33 @@ class SshlibExecutor @Inject constructor(
 
         val session = openSession() ?: throw SshException(SshFailure.Rejected)
         return session.use {
+            // A pseudo terminal makes the command behave like one typed into an SSH session, so
+            // sudo can ask for the password (answered below). Its output then all arrives on
+            // stdout. "dumb" keeps programs from drawing colors and progress bars.
+            if (!session.requestPty(TERMINAL, COLUMNS, ROWS, 0, 0, byteArrayOf())) {
+                throw SshException(SshFailure.Rejected)
+            }
             if (!session.requestExec(command)) throw SshException(SshFailure.Rejected)
 
             val stdout = StringBuilder()
             val stderr = StringBuilder()
             // Both streams must be drained concurrently or a chatty command stalls on a full window.
             coroutineScope {
-                launch { session.stdout.collectInto(stdout) }
+                launch {
+                    var currentLine = ""
+                    var sudoAnswers = 0
+                    for (chunk in session.stdout) {
+                        // Prompts are ASCII, so decoding chunk by chunk can't split one.
+                        val text = String(chunk, Charsets.UTF_8)
+                        stdout.append(text)
+                        currentLine = (currentLine + text).substringAfterLast('\n').takeLast(MAX_LINE)
+                        if (sudoAnswers < MAX_SUDO_ANSWERS && isSudoPrompt(currentLine)) {
+                            sudoAnswers++
+                            currentLine = ""
+                            session.write("${server.password}\n".toByteArray())
+                        }
+                    }
+                }
                 launch { session.stderr.collectInto(stderr) }
             }
 
@@ -95,6 +118,15 @@ class SshlibExecutor @Inject constructor(
 
     private companion object {
         val CONNECT_TIMEOUT = 15.seconds
+        const val TERMINAL = "dumb"
+        const val COLUMNS = 120
+        const val ROWS = 40
+
+        /** Enough to hold any prompt; long output without line breaks is cut to this. */
+        const val MAX_LINE = 200
+
+        /** sudo itself gives up after three wrong tries. */
+        const val MAX_SUDO_ANSWERS = 3
     }
 
     private fun ConnectResult.describe(): String? = when (this) {

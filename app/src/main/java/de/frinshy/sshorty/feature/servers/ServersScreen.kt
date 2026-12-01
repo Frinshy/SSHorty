@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.frinshy.sshorty.R
+import de.frinshy.sshorty.core.permission.LocalNetworkPermissionEffect
 import de.frinshy.sshorty.core.designsystem.component.ConfirmDeleteDialog
 import de.frinshy.sshorty.core.designsystem.component.EmptyState
 import de.frinshy.sshorty.core.designsystem.component.GroupedListArrangement
@@ -60,6 +61,8 @@ fun ServersScreen(
     viewModel: ServersViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val hasServers = (uiState as? ServersUiState.Success)?.servers?.isNotEmpty() == true
+    LocalNetworkPermissionEffect(needed = hasServers, onGranted = viewModel::refresh)
 
     // Which server is open in a sheet or dialog is remembered by id, so it survives rotation and
     // always shows the latest saved version.

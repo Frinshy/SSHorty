@@ -1,51 +1,55 @@
 # SSHorty
 
-SSHorty is an Android application for managing SSH server configurations and executing remote
-command snippets. It is built to streamline repetitive server tasks by allowing you to save
-frequently used commands and run them with a single tap.
+Run the commands you use all the time on your servers with a single tap. Save your SSH servers and your favourite
+commands once, then restart containers, update your Raspberry Pi or check disk space without opening a terminal.
+
+<p align="center">
+  <img src="screenshots/snippets.png" alt="Snippets: saved commands, each with the server it runs on" width="23%">
+  <img src="screenshots/servers.png" alt="Servers: three online, one offline" width="23%">
+  <img src="screenshots/editor.png" alt="Editing a snippet: name, description, server, command and ask before running" width="23%">
+  <img src="screenshots/settings.png" alt="Settings: theme and dynamic colors" width="23%">
+</p>
 
 ## Features
 
-- **Server Management**: Store and organize multiple SSH server profiles (Host, Port, User,
-  Password).
-- **Command Snippets**: Save specific commands or scripts and link them to your servers.
-- **Quick Execution**: Trigger saved commands directly from the main screen, see how they ended and
-  read their output.
-- **Server Status**: See at a glance which servers are reachable.
-- **Modern UI**: Material 3 Expressive with dark theme, dynamic colors (Material You) and a layout
-  that adapts to larger screens.
-- **Privacy**: All server credentials and snippet data are stored locally on your device.
+- **Snippets:** save a command, pick the server it runs on and run it with one tap. You see right away whether it
+  worked, and the output is one tap away. `sudo` just works: SSHorty enters your password when it asks.
+- **No accidents:** snippets ask before running by default, so a stray tap can't reboot your server. Turn it off per
+  snippet for one-tap runs.
+- **Servers:** all your SSH servers in one list, with a live status showing which ones are online.
+- **Material 3 Expressive** design with light and dark theme and colors from your wallpaper.
+- **Private:** no account, no tracking, no ads. Everything stays on your phone.
 
-## Screenshots
+## Install
 
-| Snippets View                         | Servers View                        | Settings                              |
-|:--------------------------------------|:------------------------------------|:--------------------------------------|
-| ![Snippets](screenshots/snippets.png) | ![Servers](screenshots/servers.png) | ![Settings](screenshots/settings.png) |
+Download the latest APK from [Releases](../../releases/latest) and open it on your phone (Android 7.0 or newer).
+If Android asks, allow installing unknown apps. To update, install a newer APK the same way; your data is kept.
 
-## Basic Usage
+Want new features early? Every change is also published as a `dev-<number>` prerelease on the
+[releases page](../../releases).
 
-1. **Configure Servers**: Add your remote machine details in the "Servers" section.
-2. **Define Snippets**: Create a snippet, assign it a name, and provide the command you want to run.
-3. **Execute**: Tap the snippet in the list to connect and run the command.
+## Getting started
 
-## Project Structure
+1. In **Servers**, tap **+** and enter the host, port (usually `22`), user name and password.
+2. In **Snippets**, tap **+**, pick the server and enter a command, e.g. `sudo apt update && sudo apt upgrade -y`.
+3. Tap **▶** next to the snippet and confirm to run it. Tap **Details** on the message to see the output.
 
-A single-module app using Jetpack Compose, Hilt, Navigation 3 and DataStore. Code lives under
-`app/src/main/java/de/frinshy/sshorty`:
+Tap a server or snippet to edit or delete it.
 
-| Package             | Contents                                                             |
-|:--------------------|:---------------------------------------------------------------------|
-| `core/model`        | Plain data classes: `Server`, `Snippet`, `Settings`, `CommandResult` |
-| `core/data`         | DataStore persistence and the repositories the features depend on    |
-| `core/ssh`          | Running commands over SSH and checking whether a server is reachable |
-| `core/designsystem` | Theme and the components shared between screens                      |
-| `feature/*`         | One package per screen: UI, UI state and view model                  |
-| `navigation`        | Top-level destinations and back stack handling                       |
-| `ui`                | The app shell: adaptive navigation around the current screen         |
+On Android 17 and newer, SSHorty asks for access to **nearby devices**. That's Android's name for local network
+access, which the app needs to reach servers on your home network. It doesn't use your location.
 
-Each screen observes a single `uiState` from its view model. View models depend on repository and
-SSH interfaces, which is what lets the unit tests in `app/src/test` run them against fakes:
+## Good to know
 
-```
-./gradlew testDebugUnitTest
-```
+- Sign-in is by password only; SSH keys aren't supported yet.
+- Server host keys aren't verified, so use SSHorty on networks you trust (e.g. at home or over a VPN).
+- Your servers and passwords are kept out of cloud backups.
+
+## Contributing
+
+Issues and pull requests are welcome. To build, open the project in Android Studio or run `./gradlew installDebug`
+with a phone connected. Please run `./gradlew lint test` before opening a pull request.
+
+## License
+
+[GPL-3.0](LICENSE)

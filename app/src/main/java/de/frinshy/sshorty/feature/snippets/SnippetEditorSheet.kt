@@ -1,6 +1,15 @@
 package de.frinshy.sshorty.feature.snippets
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -45,6 +54,7 @@ fun SnippetEditorSheet(
     var serverId by rememberSaveable {
         mutableStateOf((snippet?.serverId ?: servers.firstOrNull()?.id)?.toString())
     }
+    var confirmBeforeRun by rememberSaveable { mutableStateOf(snippet?.confirmBeforeRun ?: true) }
     // Null when nothing is chosen yet, or when the snippet's server has since been deleted.
     val selectedServer = servers.find { it.id.toString() == serverId }
 
@@ -59,6 +69,7 @@ fun SnippetEditorSheet(
                     description = description.text.trim().toString().ifEmpty { null },
                     serverId = selectedServer.id,
                     command = command.text.toString(),
+                    confirmBeforeRun = confirmBeforeRun,
                 )
                 onSave(if (snippet == null) edited else edited.copy(id = snippet.id))
             }
@@ -103,6 +114,30 @@ fun SnippetEditorSheet(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
+        ConfirmBeforeRunSwitch(checked = confirmBeforeRun, onCheckedChange = { confirmBeforeRun = it })
+    }
+}
+
+/** "Ask before running": the whole row toggles, the Switch only shows the state. */
+@Composable
+private fun ConfirmBeforeRunSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(stringResource(R.string.field_confirm_before_run), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = stringResource(R.string.field_confirm_before_run_summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
